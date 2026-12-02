@@ -492,14 +492,21 @@ async function fetchAccount(cfg, token) {
 
 /* ============================ 业务逻辑 ============================ */
 
-function moneyText(value) {
+/** 站点余额/奖励单位是「额度」，不是美元 */
+function quotaText(value) {
+  if (value === undefined || value === null || value === "") return "未知";
   const n = Number(value);
-  return Number.isFinite(n) ? "$" + n.toFixed(4).replace(/0+$/, "").replace(/\.$/, "") : "未知";
+  if (!Number.isFinite(n)) return String(value);
+  return String(Math.round(n * 100) / 100) + " 额度";
 }
 
-function amountText(value) {
-  if (value === undefined || value === null || value === "") return "未知";
-  return String(value);
+/** 拼出「（累计 N 次，共 M 额度）」 */
+function statsText(s) {
+  if (!s) return "";
+  const parts = [];
+  if (s.total_count !== undefined && s.total_count !== null) parts.push("累计 " + s.total_count + " 次");
+  if (s.total_amount !== undefined && s.total_amount !== null) parts.push("共 " + quotaText(s.total_amount));
+  return parts.length ? "（" + parts.join("，") + "）" : "";
 }
 
 async function main() {
@@ -531,15 +538,16 @@ async function main() {
   if (status.enabled !== true) {
     message = "签到功能未开启（enabled=false）";
   } else if (status.claimed_today === true) {
-    message = "今日已签到";
+    message = "今日已签到" +
+      (status.amount !== undefined && status.amount !== null ? "，今日奖励 " + quotaText(status.amount) : "") +
+      statsText(status);
   } else {
     const claimPayload = await withAuthRetry(cfg, token, function (t) { return claim(cfg, t); });
     if (claimPayload && claimPayload.code === 0 && claimPayload.data) {
       const amount = claimPayload.data.amount;
       const nextStatus = claimPayload.data.status || {};
       success = true;
-      message = "签到成功，获得 " + amountText(amount) +
-        (nextStatus.claimed_today ? "（状态已确认）" : "");
+      message = "签到成功，获得 " + quotaText(amount) + statsText(nextStatus);
     } else if (claimPayload && (claimPayload.code === "CHECKIN_ALREADY_CLAIMED" ||
         /already|已签到|重复/i.test(String(claimPayload.message || "")))) {
       message = "今日已签到";
@@ -558,9 +566,10 @@ async function main() {
     /* 已在上层记录 */
   }
 
-  const summary = message + (balance !== null && balance !== undefined ? "\n当前余额: " + moneyText(balance) : "");
+  const balanceText = balance !== null && balance !== undefined ? "当前余额: " + quotaText(balance) : "";
+  const summary = message + (balanceText ? "\n" + balanceText : "");
   const title = success ? "[星驰API] 签到成功" : "[星驰API] 签到结果";
-  log(title + " | " + message + (balance !== null && balance !== undefined ? " | 余额: " + moneyText(balance) : ""));
+  log(title + " | " + message + (balanceText ? " | " + balanceText : ""));
   postNotify(title, summary);
 }
 

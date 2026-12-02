@@ -56,7 +56,7 @@ https://raw.githubusercontent.com/Suk1u/XingchiAPI/main/XingchiAPI.sgmodule
    - sub2api 会**轮换 refresh_token**，脚本会把新的 refresh_token 写入 Surge 持久化存储（`XINGCHI_REFRESH_TOKEN`），下次优先使用它。
 2. `GET /api/v1/user/checkin?timezone=...`：查询 `enabled` 与 `claimed_today`。
 3. 若未签到：`POST /api/v1/user/checkin`，读取 `data.amount` 奖励。
-4. `GET /api/v1/auth/me`：读取 `balance`（美元余额）。
+4. `GET /api/v1/auth/me`：读取 `balance`（单位是「额度」，不是美元）。
 5. 发送结果通知。
 
 ## 安全提示
